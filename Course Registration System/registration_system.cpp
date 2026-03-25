@@ -3,18 +3,58 @@
 using namespace std;
 
 // ─────────────────────────────────────────────
+//  QueueNode & Queue (waitlist)
+// ─────────────────────────────────────────────
+class QueueNode {
+public:
+    string     studentID;
+    QueueNode* next;
+    QueueNode(const string& id) : studentID(id), next(nullptr) {}
+};
+
+class Queue {
+public:
+    QueueNode* front;
+    QueueNode* rear;
+
+    Queue() : front(nullptr), rear(nullptr) {}
+    ~Queue() { while (!isEmpty()) dequeue(); }
+
+    void enqueue(const string& name) {
+        QueueNode* node = new QueueNode(name);
+        if (!rear) { front = rear = node; return; }
+        rear->next = node;
+        rear = node;
+    }
+
+    string dequeue() {
+        if (!front) return "";
+        QueueNode* temp = front;
+        string id = temp->studentID;
+        front = front->next;
+        if (!front) rear = nullptr;
+        delete temp;
+        return id;
+    }
+
+    bool isEmpty() const { return front == nullptr; }
+};
+
+// ─────────────────────────────────────────────
 //  CourseNode
 // ─────────────────────────────────────────────
 class CourseNode {
 public:
     string courseName;
+    string courseCode;
     int    capacity;
     int    registeredStudents;
+    Queue  waitlist;
     CourseNode* left;
     CourseNode* right;
 
-    CourseNode(const string& name, int cap)
-        : courseName(name), capacity(cap), registeredStudents(0),
+    CourseNode(const string& name, const string& code, int cap)
+        : courseName(name), courseCode(code), capacity(cap), registeredStudents(0),
           left(nullptr), right(nullptr) {}
 
     ~CourseNode() { delete left; delete right; }
@@ -58,10 +98,10 @@ public:
     }
 
     // ── courses ──────────────────────────────
-    void addCourse(const string& deptName, const string& courseName, int capacity) {
+    void addCourse(const string& deptName, const string& courseName, const string& courseCode, int capacity) {
         DepartmentNode* dept = searchDepartment(deptName);
         if (!dept) { cout << "Department not found!\n"; return; }
-        dept->courseRoot = insertCourse(dept->courseRoot, courseName, capacity);
+        dept->courseRoot = insertCourse(dept->courseRoot, courseName, courseCode, capacity);
     }
 
     CourseNode* searchCourse(const string& deptName, const string& courseName) {
@@ -92,10 +132,10 @@ private:
                : findDept(node->right, name);
     }
 
-    CourseNode* insertCourse(CourseNode* node, const string& name, int cap) {
-        if (!node) return new CourseNode(name, cap);
-        if      (name < node->courseName) node->left  = insertCourse(node->left,  name, cap);
-        else if (name > node->courseName) node->right = insertCourse(node->right, name, cap);
+    CourseNode* insertCourse(CourseNode* node, const string& name, const string& code, int cap) {
+        if (!node) return new CourseNode(name, code, cap);
+        if      (name < node->courseName) node->left  = insertCourse(node->left,  name, code, cap);
+        else if (name > node->courseName) node->right = insertCourse(node->right, name, code, cap);
         else cout << "Course already exists in this department.\n";
         return node;
     }
@@ -110,7 +150,7 @@ private:
     void printCourses(CourseNode* node) {
         if (!node) return;
         printCourses(node->left);
-        cout << "  " << node->courseName
+        cout << "  " << node->courseName << " (" << node->courseCode << ")"
              << " | Registered: " << node->registeredStudents
              << "/" << node->capacity << "\n";
         printCourses(node->right);
@@ -118,45 +158,7 @@ private:
 };
 
 // ─────────────────────────────────────────────
-//  Queue  (waitlist)
-// ─────────────────────────────────────────────
-class QueueNode {
-public:
-    string     studentName;
-    QueueNode* next;
-    QueueNode(const string& name) : studentName(name), next(nullptr) {}
-};
-
-class Queue {
-public:
-    QueueNode* front;
-    QueueNode* rear;
-
-    Queue() : front(nullptr), rear(nullptr) {}
-    ~Queue() { while (!isEmpty()) dequeue(); }
-
-    void enqueue(const string& name) {
-        QueueNode* node = new QueueNode(name);
-        if (!rear) { front = rear = node; return; }
-        rear->next = node;
-        rear = node;
-    }
-
-    string dequeue() {
-        if (!front) return "";
-        QueueNode* temp = front;
-        string name = temp->studentName;
-        front = front->next;
-        if (!front) rear = nullptr;
-        delete temp;
-        return name;
-    }
-
-    bool isEmpty() const { return front == nullptr; }
-};
-
-// ─────────────────────────────────────────────
-//  Stack  (undo history)
+//  StackNode & Stack (undo history)
 // ─────────────────────────────────────────────
 class StackNode {
 public:
@@ -194,7 +196,7 @@ public:
 };
 
 // ─────────────────────────────────────────────
-//  LinkedList  (student's registered courses)
+//  ListNode & LinkedList (student's registered courses)
 // ─────────────────────────────────────────────
 class ListNode {
 public:
@@ -236,6 +238,53 @@ public:
 };
 
 // ─────────────────────────────────────────────
+//  StudentNode & StudentTree (BST of students)
+// ─────────────────────────────────────────────
+class StudentNode {
+public:
+    string     name;
+    string     studentID;
+    LinkedList registeredCourses;
+    Stack      undoStack;
+    StudentNode* left;
+    StudentNode* right;
+
+    StudentNode(const string& n, const string& id)
+        : name(n), studentID(id), left(nullptr), right(nullptr) {}
+
+    ~StudentNode() { delete left; delete right; }
+};
+
+class StudentTree {
+public:
+    StudentNode* root;
+    StudentTree() : root(nullptr) {}
+    ~StudentTree() { delete root; }
+
+    void addStudent(const string& name, const string& id) {
+        root = insert(root, name, id);
+    }
+
+    StudentNode* searchStudent(const string& id) {
+        return find(root, id);
+    }
+
+private:
+    StudentNode* insert(StudentNode* node, const string& name, const string& id) {
+        if (!node) return new StudentNode(name, id);
+        if      (id < node->studentID) node->left  = insert(node->left,  name, id);
+        else if (id > node->studentID) node->right = insert(node->right, name, id);
+        else cout << "Student with ID " << id << " already exists.\n";
+        return node;
+    }
+
+    StudentNode* find(StudentNode* node, const string& id) {
+        if (!node || node->studentID == id) return node;
+        return (id < node->studentID) ? find(node->left, id) : find(node->right, id);
+    }
+};
+
+// ─────────────────────────────────────────────
 //  Helpers
 // ─────────────────────────────────────────────
 static const int MAX_COURSES     = 6;
@@ -252,12 +301,12 @@ void printMenu() {
     cout << "  5. Drop Course\n";
     cout << "  6. Undo Last Action\n";
     cout << "  7. Display My Courses\n";
-    cout << "  8. Exit\n";
+    cout << "  8. Switch/Add Student\n";
+    cout << "  9. Exit\n";
     cout << "----------------------------------------------------\n";
     cout << "Choice: ";
 }
 
-// Safe single-token input (flushes the newline)
 string readToken(const string& prompt) {
     string val;
     cout << prompt;
@@ -271,21 +320,30 @@ string readToken(const string& prompt) {
 class RegistrationSystem {
 private:
     DepartmentTree departmentTree;
-    Queue          waitlist;
-    Stack          undoStack;
-    LinkedList     studentRecords;
-    string         studentName;
+    StudentTree    studentTree;
+    StudentNode*   currentStudent;
 
 public:
+    RegistrationSystem() : currentStudent(nullptr) {}
+
     void run() {
-        cout << "Enter your name: ";
-        getline(cin, studentName);   // safe — called before any cin >>
+        cout << "--- Welcome to the Course Registration System ---\n";
+        handleSwitchStudent();
 
         int choice = 0;
         do {
+            if (!currentStudent) {
+                handleSwitchStudent();
+                if (!currentStudent) break;
+            }
+
             printMenu();
-            cin >> choice;
-            cin.ignore();            // consume trailing newline once, here
+            if (!(cin >> choice)) {
+                cin.clear();
+                cin.ignore(1000, '\n');
+                continue;
+            }
+            cin.ignore();
 
             switch (choice) {
                 case 1: handleAddDepartment();  break;
@@ -295,31 +353,52 @@ public:
                 case 5: handleDrop();           break;
                 case 6: handleUndo();           break;
                 case 7: handleDisplay();        break;
-                case 8: cout << "Goodbye!\n";  break;
+                case 8: handleSwitchStudent();  break;
+                case 9: cout << "Goodbye!\n";  break;
                 default: cout << "Invalid choice. Try again.\n";
             }
-        } while (choice != 8);
+        } while (choice != 9);
     }
 
 private:
-    // ── case 1 ───────────────────────────────
+    void handleSwitchStudent() {
+        string id = readToken("Enter Student ID: ");
+        currentStudent = studentTree.searchStudent(id);
+        
+        if (!currentStudent) {
+            cout << "Student ID not found. Register as new student? (y/n): ";
+            char choice;
+            cin >> choice;
+            cin.ignore();
+            if (choice == 'y' || choice == 'Y') {
+                string name;
+                cout << "Enter your Name: ";
+                getline(cin, name);
+                studentTree.addStudent(name, id);
+                currentStudent = studentTree.searchStudent(id);
+                cout << "Registration successful. Welcome, " << name << "!\n";
+            } else {
+                cout << "No student selected.\n";
+            }
+        } else {
+            cout << "Welcome back, " << currentStudent->name << "!\n";
+        }
+    }
+
     void handleAddDepartment() {
         string name = readToken("Department name: ");
         departmentTree.addDepartment(name);
         cout << "Department added.\n";
     }
 
-    // ── case 2 ───────────────────────────────
     void handleAddCourse() {
         string dept   = readToken("Department name: ");
         string course = readToken("Course name: ");
+        string code   = readToken("Course code: ");
 
-        string code;
-        cout << "Course code: "; cin >> code;
-        // Freshman if numeric part is 100-199
         int numericCode = 0;
         for (char ch : code) if (isdigit(ch)) numericCode = numericCode * 10 + (ch - '0');
-        cout << ((numericCode >= 100 && numericCode <= 199) ? "Level: Freshman\n" : "Level: Sophomore+\n");
+        cout << "Level: " << ((numericCode >= 100 && numericCode <= 199) ? "Freshman" : "Sophomore+") << "\n";
 
         int capacity = 0;
         do {
@@ -333,18 +412,17 @@ private:
                 cout << "Invalid capacity. Must be between 1 and " << MAX_CAPACITY << ".\n";
         } while (capacity < 1 || capacity > MAX_CAPACITY);
 
-        departmentTree.addCourse(dept, course, capacity);
+        departmentTree.addCourse(dept, course, code, capacity);
         cout << "Course added.\n";
     }
 
-    // ── case 3 ───────────────────────────────
     void handleSearchCourse() {
         string dept   = readToken("Department name: ");
         string course = readToken("Course name: ");
 
         CourseNode* c = departmentTree.searchCourse(dept, course);
         if (c) {
-            cout << "Course   : " << c->courseName      << "\n"
+            cout << "Course   : " << c->courseName      << " (" << c->courseCode << ")\n"
                  << "Capacity : " << c->capacity        << "\n"
                  << "Registered: " << c->registeredStudents << "\n";
         } else {
@@ -352,9 +430,9 @@ private:
         }
     }
 
-    // ── case 4 ───────────────────────────────
     void handleRegister() {
-        if (studentRecords.count >= MAX_COURSES) {
+        if (!currentStudent) return;
+        if (currentStudent->registeredCourses.count >= MAX_COURSES) {
             cout << "You are already registered for " << MAX_COURSES << " courses (maximum).\n";
             return;
         }
@@ -367,17 +445,17 @@ private:
 
         if (c->registeredStudents < c->capacity) {
             c->registeredStudents++;
-            studentRecords.addCourse(course);
-            undoStack.push("register", dept, course);
+            currentStudent->registeredCourses.addCourse(course);
+            currentStudent->undoStack.push("register", dept, course);
             cout << "Successfully registered for " << course << ".\n";
         } else {
-            waitlist.enqueue(studentName);
-            cout << "Course is full. " << studentName << " added to waitlist.\n";
+            c->waitlist.enqueue(currentStudent->studentID);
+            cout << "Course is full. " << currentStudent->name << " added to waitlist for " << course << ".\n";
         }
     }
 
-    // ── case 5 ───────────────────────────────
     void handleDrop() {
+        if (!currentStudent) return;
         string dept   = readToken("Department name: ");
         string course = readToken("Course name: ");
 
@@ -390,49 +468,50 @@ private:
         }
 
         c->registeredStudents--;
-        studentRecords.removeCourse(course);
-        undoStack.push("drop", dept, course);
+        currentStudent->registeredCourses.removeCourse(course);
+        currentStudent->undoStack.push("drop", dept, course);
         cout << "Dropped " << course << ".\n";
 
-        if (!waitlist.isEmpty()) {
-            string next = waitlist.dequeue();
-            c->registeredStudents++;
-            cout << next << " from the waitlist has been enrolled.\n";
+        if (!c->waitlist.isEmpty()) {
+            string nextID = c->waitlist.dequeue();
+            StudentNode* nextStudent = studentTree.searchStudent(nextID);
+            if (nextStudent) {
+                c->registeredStudents++;
+                nextStudent->registeredCourses.addCourse(course);
+                cout << nextStudent->name << " (ID: " << nextID << ") from the waitlist has been enrolled in " << course << ".\n";
+            }
         }
     }
 
-    // ── case 6 ───────────────────────────────
     void handleUndo() {
-        if (undoStack.isEmpty()) { cout << "Nothing to undo.\n"; return; }
+        if (!currentStudent) return;
+        if (currentStudent->undoStack.isEmpty()) { cout << "Nothing to undo.\n"; return; }
 
         string dept, course;
-        string action = undoStack.pop(dept, course);
+        string action = currentStudent->undoStack.pop(dept, course);
         CourseNode* c = departmentTree.searchCourse(dept, course);
         if (!c) { cout << "Could not locate course for undo.\n"; return; }
 
         if (action == "register" && c->registeredStudents > 0) {
             c->registeredStudents--;
-            studentRecords.removeCourse(course);
+            currentStudent->registeredCourses.removeCourse(course);
             cout << "Undone: registration for " << course << ".\n";
         } else if (action == "drop" && c->registeredStudents < c->capacity) {
             c->registeredStudents++;
-            studentRecords.addCourse(course);
+            currentStudent->registeredCourses.addCourse(course);
             cout << "Undone: drop of " << course << ".\n";
         } else {
             cout << "Undo not possible for this action.\n";
         }
     }
 
-    // ── case 7 ───────────────────────────────
     void handleDisplay() {
-        cout << "Registered courses for " << studentName << ":\n";
-        studentRecords.display();
+        if (!currentStudent) return;
+        cout << "Registered courses for " << currentStudent->name << " (ID: " << currentStudent->studentID << "):\n";
+        currentStudent->registeredCourses.display();
     }
 };
 
-// ─────────────────────────────────────────────
-//  main
-// ─────────────────────────────────────────────
 int main() {
     RegistrationSystem system;
     system.run();
