@@ -22,3 +22,5 @@ A terminal-based university course registration system written in C++, modernize
 g++ -std=c++17 "Course Registration System/registration_system.cpp" -o registration_system
 ./registration_system
 ```
+
+Author: Muhammad Umar Farooq
